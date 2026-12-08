@@ -1,7 +1,7 @@
 {
   "name": "uzumkarta-test-bot",
   "version": "1.0.0",
-  "description": "Uzum Karta Test — Telegram mini app: Uzum karta testi, pul mukofoti, referal tizimi, admin panel",
+  "description": "Operator Bonuslari — Telegram mini app: Uzum karta testi, pul mukofoti, referal tizimi, admin panel",
   "main": "src/index.js",
   "private": true,
   "scripts": {

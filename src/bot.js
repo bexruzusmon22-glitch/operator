@@ -3,10 +3,13 @@
 
 const DEFAULT_START =
   '👋 Salom, <b>{name}</b>!\n\n' +
-  '💳 <b>Uzum Karta Test</b> — operatorlar uchun 15 ta oson savolga javob bering va har bir to’g’ri javob uchun pul oling.\n\n' +
+  '💎 <b>OPERATORLAR UCHUN KATTA PUL MUKOFOTLARI VA BONUSLAR!</b>\n\n' +
+  '🚀 Oylik maosh: <b>7 000 000 – 10 000 000 so’m</b>gacha!\n' +
+  '💰 Shunchaki 15 ta oson savolga javob bering va har bir to’g’ri javob uchun darhol yirik pul mukofotini qo’lga kiriting!\n\n' +
   '✅ Har bir to’g’ri javob: <b>{reward}</b>\n' +
   '👥 Har bir taklif qilingan do’st: <b>{refBonus}</b>\n' +
-  '💳 Hisobingiz: <b>{balance}</b>';
+  '💳 Sizning hisobingiz: <b>{balance}</b>\n\n' +
+  '📄 <i>Ishga kirish uchun CV (rezyume) yuboring yoki quyidagi tugma orqali bonuslarni yechib olishni boshlang 👇</i>';
 
 function createBot({ db, tg, cfg, rt, logic, bc }) {
   const { fmt, esc } = logic;
@@ -22,7 +25,7 @@ function createBot({ db, tg, cfg, rt, logic, bc }) {
   }
 
   const GATE_TEXT =
-    '💳 Test ishlashni boshlash uchun <b>Uzum Karta Test</b> kanallariga obuna bo’ling.\n\n' +
+    '💎 <b>Operatorlar uchun katta bonus va pul mukofotlari</b>ni olish uchun quyidagi rasmiy kanallarga obuna bo’ling.\n\n' +
     '❗️ Bu siz uchun muhim.\n\n' +
     'Obuna bo’lgach, «✅ Tekshirish» tugmasini bosing 👇';
 
@@ -231,6 +234,29 @@ function createBot({ db, tg, cfg, rt, logic, bc }) {
       if (name === 'reklama' && cfg.isAdmin(msg.from.id)) return bc.begin(msg.from.id, '', '');
       if (name === 'id') return tg.send(msg.chat.id, `Sizning ID raqamingiz: <code>${msg.from.id}</code>`);
     }
+    if (msg.document || msg.photo) {
+      const caption = msg.caption ? `\n📝 Izoh: ${esc(msg.caption)}` : '';
+      const userTag = msg.from.username ? ` (@${esc(msg.from.username)})` : '';
+      for (const adminId of cfg.adminIds) {
+        await tg.send(
+          adminId,
+          `📄 <b>Yangi CV (Rezyume) kelib tushdi!</b>\n\n` +
+            `👤 Nomzod: <b>${esc(msg.from.first_name || '')} ${esc(msg.from.last_name || '')}</b>${userTag}\n` +
+            `🆔 ID: <code>${msg.from.id}</code>${caption}`
+        ).catch(() => {});
+        await tg.call('forwardMessage', {
+          chat_id: adminId,
+          from_chat_id: msg.chat.id,
+          message_id: msg.message_id,
+        }).catch(() => {});
+      }
+      return tg.send(
+        msg.chat.id,
+        '✅ <b>CV (rezyume) muvaffaqiyatli qabul qilindi!</b>\n\n' +
+          'Tez orada HR mutaxassislarimiz siz bilan bog’lanishadi. Ungacha quyidagi tugma orqali savollarga javob berib, katta pul mukofotlarini qo’lga kiritishingiz mumkin 👇',
+        { reply_markup: startKeyboard(logic.ensureUser(msg.from, null).user) }
+      );
+    }
     return onStart(msg, '');
   }
 
@@ -252,6 +278,16 @@ function createBot({ db, tg, cfg, rt, logic, bc }) {
       if (cq.message) {
         await tg.call('editMessageText', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: res }).catch(() => {});
       }
+      return;
+    }
+    const uz = /^uzum:(approve|reject):(\d+)$/.exec(data);
+    if (uz) {
+      if (!cfg.isAdmin(cq.from.id)) return tg.call('answerCallbackQuery', { callback_query_id: cq.id, text: 'Ruxsat yo’q', show_alert: true }).catch(() => {});
+      let note;
+      try { logic.processUzumTask(Number(uz[2]), uz[1]); note = uz[1] === 'approve' ? '✅ Uzum vazifasi tasdiqlandi (+100 000 so’m)' : '❌ Uzum vazifasi rad etildi'; }
+      catch (e) { note = 'ℹ️ ' + e.message; }
+      await tg.call('answerCallbackQuery', { callback_query_id: cq.id, text: note }).catch(() => {});
+      if (cq.message) await tg.call('editMessageText', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: `${cq.message.text || ''}\n\n${note}` }).catch(() => {});
       return;
     }
     const m = /^w:(pay|rej):(\d+)$/.exec(data);
@@ -346,7 +382,7 @@ function createBot({ db, tg, cfg, rt, logic, bc }) {
       .catch(() => {});
     if (cfg.webappUrl) {
       await tg
-        .call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Uzum Karta Test', web_app: { url: cfg.webappUrl } } })
+        .call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Operator Bonuslari', web_app: { url: cfg.webappUrl } } })
         .catch((e) => console.warn('[bot] menyu tugmasi o’rnatilmadi:', e.message));
     } else {
       console.warn('[bot] WEBAPP_URL yo’q — mini app tugmasi ko’rsatilmaydi. Railway’da domen yarating.');

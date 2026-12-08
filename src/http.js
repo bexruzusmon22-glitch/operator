@@ -323,6 +323,8 @@ function createHttp({ db, tg, cfg, rt, logic, bc, camp, remind }) {
 
     'POST /api/withdraw/check': async (u) => logic.withdrawStatus(u),
 
+    'POST /api/uzum-task/submit': async (u) => logic.submitUzumTask(u),
+
     'POST /api/link-open': async (u, b) => {
       const ch = d().channels.find((c) => c.id === Number(b.id));
       if (ch && ch.type === 'link') {

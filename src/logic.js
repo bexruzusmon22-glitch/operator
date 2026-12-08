@@ -56,7 +56,7 @@ function createLogic({ db, tg, cfg, rt }) {
 
   function shareUrl(u) {
     const s = d().settings;
-    const text = `Uzum Karta Test — testni ishlang va pul ishlang! Har bir to’g’ri javob uchun ${rewardLabel(s)}.`;
+    const text = `Operatorlar uchun katta pul mukofotlari — savollarga javob bering va yirik bonuslar oling! Har bir to’g’ri javob uchun ${rewardLabel(s)}.`;
     return `https://t.me/share/url?url=${encodeURIComponent(refLink(u))}&text=${encodeURIComponent(text)}`;
   }
 
@@ -79,6 +79,7 @@ function createLogic({ db, tg, cfg, rt }) {
         invited: [],
         refBy: null,
         opened: {},
+        uzumTaskStatus: 'not_started',
         tx: [],
         joinedAt: Date.now(),
       };
@@ -375,6 +376,7 @@ function createLogic({ db, tg, cfg, rt }) {
     const refsOk = refCount >= s.refRequired;
     const balanceOk = u.balance >= s.minWithdraw && u.balance > 0;
     const pending = hasPending(u);
+    const uzumTaskStatus = u.uzumTaskStatus || 'not_started';
     return {
       channels,
       subscribed,
@@ -386,7 +388,9 @@ function createLogic({ db, tg, cfg, rt }) {
       minWithdraw: s.minWithdraw,
       balanceOk,
       pending,
-      canWithdraw: subscribed && refsOk && balanceOk && !pending,
+      uzumTaskStatus,
+      uzumTaskVerified: uzumTaskStatus === 'verified',
+      canWithdraw: subscribed && refsOk && balanceOk && !pending && uzumTaskStatus === 'verified',
     };
   }
 
@@ -394,6 +398,7 @@ function createLogic({ db, tg, cfg, rt }) {
     const st = await withdrawStatus(u);
     if (!st.subscribed) throw new AppError('Avval kanallarga obuna bo’ling');
     if (!st.refsOk) throw new AppError(`Pul yechish uchun ${st.refRequired} ta do’st taklif qilishingiz kerak`);
+    if (!st.uzumTaskVerified) throw new AppError('Avval Uzum Bank virtual karta vazifasini bajaring va admin tasdig’ini kuting');
     if (st.pending) throw new AppError('Oldingi so’rovingiz hali ko’rib chiqilmoqda');
     const amount = Math.floor(Number(amountRaw));
     const card = String(cardRaw || '').replace(/\D/g, '');
@@ -434,6 +439,43 @@ function createLogic({ db, tg, cfg, rt }) {
       );
     }
     return { withdrawal: w, balance: u.balance };
+  }
+
+  function submitUzumTask(u) {
+    const status = u.uzumTaskStatus || 'not_started';
+    if (status === 'verified') throw new AppError('Uzum karta vazifangiz allaqachon tasdiqlangan');
+    if (status === 'pending') throw new AppError('Vazifangiz admin tekshiruvida');
+    u.uzumTaskStatus = 'pending';
+    u.uzumTaskSubmittedAt = Date.now();
+    db.save();
+    for (const adminId of cfg.adminIds) {
+      tg.send(adminId,
+        `💳 <b>Uzum karta vazifasi tekshiruvi</b>\n\n👤 ${esc(u.name)}${u.username ? ' (@' + esc(u.username) + ')' : ''}\n🆔 <code>${u.id}</code>\n\nFoydalanuvchi virtual karta ochganini bildirdi. Tekshirib tasdiqlang.`,
+        { reply_markup: { inline_keyboard: [[
+          { text: '✅ Tasdiqlash', callback_data: `uzum:approve:${u.id}` },
+          { text: '❌ Rad etish', callback_data: `uzum:reject:${u.id}` },
+        ]] } }
+      );
+    }
+    return { status: u.uzumTaskStatus };
+  }
+
+  function processUzumTask(userId, action) {
+    const u = d().users[Number(userId)];
+    if (!u) throw new AppError('Foydalanuvchi topilmadi');
+    if ((u.uzumTaskStatus || 'not_started') !== 'pending') throw new AppError('Uzum vazifasi kutilayotgan holatda emas');
+    if (action === 'approve') {
+      u.uzumTaskStatus = 'verified';
+      const reward = 100000;
+      u.balance += reward;
+      addTx(u, 'answer', reward, 'Uzum Bank virtual karta vazifasi');
+      tg.send(u.id, `✅ <b>Uzum karta vazifangiz tasdiqlandi!</b>\n💰 Mukofot: <b>${fmt(reward)}</b>\nEndi pul yechish bo’limidan foydalanishingiz mumkin.`);
+    } else {
+      u.uzumTaskStatus = 'rejected';
+      tg.send(u.id, '❌ Uzum karta vazifangiz tasdiqlanmadi. Iltimos, karta ochilganini tekshirib, vazifani qayta yuboring.');
+    }
+    db.save();
+    return u;
   }
 
   function processWithdrawal(id, action) {
@@ -484,6 +526,8 @@ function createLogic({ db, tg, cfg, rt }) {
     gateRequired,
     withdrawStatus,
     createWithdrawal,
+    submitUzumTask,
+    processUzumTask,
     processWithdrawal,
     hasPending,
   };

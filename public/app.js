@@ -451,7 +451,7 @@
         // Majburiy: yopib bo'lmaydi (locked), faqat obuna bo'lgandan keyin yopiladi
         openOverlay(
           '<div class="sheet" role="dialog"><div class="grip"></div>' +
-            '<div class="icon">' + I.shield + '</div><h2>Uzum Karta Test kanallariga obuna bo’ling</h2>' +
+            '<div class="icon">' + I.shield + '</div><h2>Operator Bonuslari kanallariga obuna bo’ling</h2>' +
             '<p class="lead">Testni davom ettirish uchun quyidagi kanallarga obuna bo’ling.</p>' +
             '<div class="col" style="gap:10px">' + subPromptRows(st) + '</div>' +
             '<button type="button" class="btn dark" data-act="subcheck">Tekshirish</button></div>',
@@ -489,11 +489,27 @@
           var pct = Math.min(100, Math.round((st.refCount / st.refRequired) * 100));
           return sheet(
             '<div class="icon green">' + I.users + '</div><h2>Do’stlaringizni taklif qiling</h2>' +
-              '<p class="lead">Pulni yechib olish uchun <b>' + st.refRequired + ' ta</b> do’stingizni Uzum Karta Test botga taklif qiling. Har bir do’st uchun sizga <b>' + esc(fmt(st.refBonus)) + '</b> beriladi.</p>' +
+              '<p class="lead">Pulni yechib olish uchun <b>' + st.refRequired + ' ta</b> do’stingizni Operator Bonuslari botga taklif qiling. Har bir do’st uchun sizga <b>' + esc(fmt(st.refBonus)) + '</b> beriladi.</p>' +
               '<div class="card col" style="gap:10px"><div class="row between"><span class="small" style="font-weight:600">Taklif qilingan</span><b class="small">' + st.refCount + ' / ' + st.refRequired + '</b></div>' +
               '<div class="bar"><i style="width:' + pct + '%"></i></div><span class="xs muted">Yana ' + left + ' ta do’st taklif qilishingiz kerak.</span></div>' +
               '<button type="button" class="btn green" data-act="share">' + I.share + 'Do’stlarni taklif qilish</button>' +
               '<button type="button" class="btn ghost" data-act="gorefs">Takliflarimni ko’rish</button>'
+          );
+        }
+        if (!st.uzumTaskVerified) {
+          var taskStatus = st.uzumTaskStatus || 'not_started';
+          var taskMessage = taskStatus === 'pending'
+            ? 'Vazifangiz admin tomonidan tekshirilmoqda. Tasdiqlangach 100 000 so’m mukofot balansingizga qo’shiladi.'
+            : taskStatus === 'rejected'
+              ? 'Oldingi urinish tasdiqlanmadi. Karta ochilganini tekshirib, qayta yuboring.'
+              : 'Pul yechishdan oldin Uzum Bank virtual karta ochish vazifasini bajaring.';
+          return sheet(
+            '<div class="icon green">' + I.wallet + '</div><h2>💳 Uzum Bank virtual karta</h2>' +
+            '<p class="lead">1. Quyidagi havola orqali Uzum Bank ilovasiga o’ting.<br>2. Ilovani yuklab oling va ro’yxatdan o’ting.<br>3. Virtual Uzum kartani oching.<br>4. Vazifani bajarganingizdan so’ng, tekshiruv uchun yuboring.</p>' +
+            '<p class="hint">' + taskMessage + '</p>' +
+            (taskStatus === 'pending' ? '<button type="button" class="btn ghost" data-act="close">Yopish</button>' :
+              '<button type="button" class="btn dark" data-act="uzumopen">Uzum Bank ilovasini ochish</button>' +
+              '<button type="button" class="btn green" data-act="uzumsubmit">Men virtual kartani ochdim ✅</button>')
           );
         }
         if (st.pending) {
@@ -1114,6 +1130,13 @@
     withdraw: function () {
       withdrawFlow(false);
     },
+    uzumopen: function () { openLink('https://b.2u.uz/ref?c=50&a=eTiQF2A69a'); },
+    uzumsubmit: function (el) {
+      el.disabled = true;
+      api('uzum-task/submit', {})
+        .then(function () { sheet('<div class="icon green">' + I.clock + '</div><h2>Tekshiruvga yuborildi</h2><p class="lead">Uzum karta vazifangiz admin tomonidan tekshiriladi. Tasdiqlansa, 100 000 so’m balansingizga qo’shiladi.</p><button type="button" class="btn ghost" data-act="close">Yopish</button>'); })
+        .catch(function (e) { el.disabled = false; fail(e); });
+    },
     recheck: function () {
       withdrawFlow(true);
     },
@@ -1388,7 +1411,7 @@
       .catch(function (e) {
         $view.innerHTML =
           '<div class="spacer"></div><div class="col center" style="align-items:center"><div class="avatar" style="width:72px;height:72px">' + I.shield + '</div>' +
-          '<h1 class="title">Uzum Karta Test</h1><p class="muted">' + esc((e && e.message) || 'Xatolik') + '</p>' +
+          '<h1 class="title">Operator Bonuslari</h1><p class="muted">' + esc((e && e.message) || 'Xatolik') + '</p>' +
           '<button type="button" class="btn" style="max-width:240px" onclick="location.reload()">Qayta urinish</button></div><div class="spacer"></div>';
       });
   }

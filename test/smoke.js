@@ -208,13 +208,19 @@ function initData(user) {
     r = await api(users.admin, 'admin/settings', { rewardMin: 500, rewardMax: 500, refBonus: 6000, refRequired: 1, minWithdraw: 5000 });
     ok(r.ok && r.settings.refBonus === 6000 && r.settings.refRequired === 1, 'admin: ref soni va ref bonus o’zgartirildi');
     r = await api(users.ali, 'withdraw/check', {});
-    ok(r.canWithdraw === true, 'shartlar bajarildi: pul yechish ochiq');
+    ok(r.canWithdraw === false && r.uzumTaskVerified === false, 'Uzum karta vazifasi tasdiqlanmaguncha pul yechish yopiq');
+    r = await api(users.ali, 'uzum-task/submit', {});
+    ok(r.ok, 'Uzum karta vazifasi tekshiruvga yuborildi');
+    pushUpdate({ callback_query: { id: 'uz1', from: users.admin, data: 'uzum:approve:100', message: { message_id: 2, chat: { id: 999 }, text: 'Uzum vazifasi' } } });
+    await sleep(300);
+    r = await api(users.ali, 'withdraw/check', {});
+    ok(r.canWithdraw === true && r.uzumTaskVerified === true && r.balance >= 100000, 'admin tasdiqladi: 100 000 so’m bonus va pul yechish ochildi');
     r = await api(users.ali, 'withdraw', { amount: 5000, card: '8600 1234 1234 123' });
     ok(r.status === 400, 'noto’g’ri karta rad etiladi');
     r = await api(users.ali, 'withdraw', { amount: 5000, card: '8600 1234 1234 1234' });
     ok(r.status === 400, 'Uzum karta tasdiqlanmasa pul yechib bo’lmaydi');
     r = await api(users.ali, 'withdraw', { amount: 5000, card: '8600 1234 1234 1234', uzum: true });
-    ok(r.ok && r.balance === 5500, 'so’rov yaratildi, balansdan 5 000 ushlandi');
+    ok(r.ok && r.balance === 105500, 'so’rov yaratildi, balansdan 5 000 ushlandi');
     await waitFor(() => sentTo(ADMIN).some((m) => m.text.includes('pul yechish')), 'adminga xabar');
     const adminMsg = sentTo(ADMIN).find((m) => m.text.includes('pul yechish'));
     ok(adminMsg.reply_markup.inline_keyboard[0][0].callback_data === 'w:pay:1', 'adminga tugmali xabar keldi');
@@ -227,9 +233,9 @@ function initData(user) {
     pushUpdate({ callback_query: { id: 'c2', from: users.admin, data: 'w:rej:1', message: { message_id: 1, chat: { id: ADMIN }, text: 'x' } } });
     await waitFor(() => sentTo(100).some((m) => m.text.includes('rad etildi')), 'rad xabari');
     r = await api(users.ali, 'me');
-    ok(r.user.balance === 10500, 'rad etilganda pul qaytariladi');
+    ok(r.user.balance === 110500, 'rad etilganda pul qaytariladi');
     r = await api(users.ali, 'withdraw', { amount: 10500, card: '8600123412341234', uzum: true });
-    ok(r.ok && r.balance === 0, 'yangi so’rov yuborildi');
+    ok(r.ok && r.balance === 100000, 'yangi so’rov yuborildi');
     r = await api(users.admin, 'admin/withdrawal', { id: 2, action: 'pay' });
     ok(r.ok && r.withdrawals[0].status === 'paid' && r.stats.totalPaid === 10500, 'admin paneldan «To’landi» qilindi');
     await waitFor(() => sentTo(100).some((m) => m.text.includes('o’tkazildi')), 'to’landi xabari');
@@ -307,7 +313,7 @@ function initData(user) {
     startApp();
     await waitUp();
     r = await api(users.ali, 'me');
-    ok(r.user.balance === 6000 && r.user.refCount === 2 && r.user.correct === 1, 'qayta ishga tushgandan keyin ma’lumotlar joyida');
+    ok(r.user.balance === 106000 && r.user.refCount === 2 && r.user.correct === 1, 'qayta ishga tushgandan keyin ma’lumotlar joyida');
     r = await api(users.ali, 'question');
     ok(r.num === 2, 'test qolgan joyidan davom etadi (1 ta to’g’ri javob bor, keyingi savol 2-raqam)');
 
