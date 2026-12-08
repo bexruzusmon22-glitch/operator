@@ -1,0 +1,14 @@
+{
+  "name": "uzumkarta-test-bot",
+  "version": "1.0.0",
+  "description": "Uzum Karta Test — Telegram mini app: Uzum karta testi, pul mukofoti, referal tizimi, admin panel",
+  "main": "src/index.js",
+  "private": true,
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node test/smoke.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
